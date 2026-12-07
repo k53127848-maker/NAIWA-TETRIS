@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>奶蛙叠叠乐</title>
+  <meta name="claude:search" content="奶蛙叠叠乐是一款下落方块消除小游戏，每个方块都由胖乎乎的彩色奶蛙组成，七种形状对应薄荷、香蕉、芋泥、抹茶、草莓、蓝莓、焦糖七种口味。玩家用键盘或触屏按键移动、旋转、暂存和硬降，排满一行奶蛙就会跳回池塘并得分。画面是深绿池塘配奶油色面板，带落点预览、接下来五只、等级加速和自定义按键。玩法类似俄罗斯方块。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" />
+  <style>
+    /* VOICE   occasion: a cheerful toy for one player, bright but tidy
+       IDEA    a frog pond at dusk: the well is dark water, the pieces are milky sweet frogs
+       PICTURE the board itself, stacked with chubby frogs in seven milk flavours
+       COLOUR  pond green ground, cream milk panels, deep green ink, strawberry and caramel accents
+       TYPE    ZCOOL KuaiLe for names and banners, system Chinese sans for text
+       LAYOUT  laptop: hold + stats | board | next + actions; phone: board with a slim side rail, touch pad beneath */
+
+    :root {
+      color-scheme: dark;
+      --pond: #143d35;
+      --pond-deep: #0b2621;
+      --milk: #fff8ec;
+      --milk-2: #f3e7d1;
+      --ink: #1d342d;
+      --ink-2: #536860;
+      --line: rgba(29, 52, 45, 0.15);
+      --leaf: #2f7d5b;
+      --pad: #5aa86a;
+      --berry: #c2375f;
+      --caramel: #96560c;
+      --display: "ZCOOL KuaiLe", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --text: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    :root[data-theme=light], :root[data-theme=dark] { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+    html { height: 100%; }
+    body {
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse at 50% -10%, rgba(255, 236, 190, 0.16), transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(90, 168, 106, 0.18), transparent 40%),
+        linear-gradient(180deg, var(--pond) 0%, var(--pond-deep) 100%);
+      background-attachment: fixed;
+      color: var(--milk);
+      font: 16px/1.5 var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow-x: clip;
+    }
+    .deco { position: fixed; left: 0; bottom: 0; width: 100%; height: 220px; pointer-events: none; z-index: 0; }
+    .app-header, .game-layout { position: relative; z-index: 1; }
+
+    .app-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .app-header h1 { font: 400 40px/1.05 var(--display); letter-spacing: 0.02em; color: #fff3d6; text-shadow: 0 3px 0 #0a221d; }
+    .app-header p { font-size: 15px; color: #cfe3d6; margin-top: 4px; }
+    #titleFrog { flex: none; }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: 184px max-content 184px;
+      grid-template-areas: "left board right";
+      align-items: start;
+      gap: 18px;
+      padding: 18px;
+      background: rgba(8, 30, 25, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+    }
+    .side-column { display: flex; flex-direction: column; gap: 12px; }
+    .side-left { grid-area: left; }
+    .side-right { grid-area: right; }
+
+    .panel { background: var(--milk); color: var(--ink); border-radius: 14px; padding: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22); }
+    .panel-title { font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px; }
+    .panel-title > span:first-child { white-space: nowrap; }
+    .panel-title .tag { font-size: 13px; padding: 0 7px; border-radius: 6px; background: var(--milk-2); color: var(--ink); font-weight: 700; white-space: nowrap; }
+
+    canvas { display: block; }
+    canvas.preview { width: 100%; max-width: 152px; height: auto; margin: 0 auto; border-radius: 10px; }
+
+    .board-wrapper {
+      grid-area: board;
+      justify-self: center;
+      padding: 6px;
+      background: #0e2f2a;
+      border: 5px solid var(--pad);
+      border-radius: 18px;
+      box-shadow: 0 4px 0 #082019, inset 0 0 0 2px rgba(255, 255, 255, 0.1);
+    }
+    #boardCanvas { border-radius: 10px; cursor: pointer; }
+
+    .stat-list { display: flex; flex-direction: column; gap: 8px; }
+    .stat-item { display: flex; flex-direction: column; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+    .stat-item:last-child { padding-bottom: 0; border-bottom: none; }
+    .stat-label { font-size: 13px; color: var(--ink-2); }
+    .stat-value { font-size: 22px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+    .stat-value.highlight { color: var(--berry); }
+    .stat-value.gold { color: var(--caramel); }
+
+    .controls-list { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+    .control-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .kbd { display: inline-block; padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid rgba(29, 52, 45, 0.25); border-bottom-width: 2px; border-radius: 5px; white-space: nowrap; }
+
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    .btn {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--milk-2);
+      color: var(--ink);
+      font: 700 14px/1.2 var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    .btn:hover { border-color: var(--leaf); background: #eadcc0; }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible, .speed-select:focus-visible, .keybind-btn:focus-visible { outline: 3px solid #ffb36e; outline-offset: 2px; }
+    .btn-primary { background: var(--leaf); border-color: var(--leaf); color: var(--milk); }
+    .btn-primary:hover { background: #276b4d; border-color: #276b4d; }
+
+    .speed-select { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid rgba(29, 52, 45, 0.28); border-radius: 10px; background: #fff; color: var(--ink); font: 600 15px/1.2 var(--text); cursor: pointer; }
+    .speed-hint { margin-top: 6px; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+    .speed-hint.pending { color: var(--caramel); font-weight: 700; }
+
+    .touch { grid-area: touch; display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 520px; justify-self: center; }
+    .tbtn {
+      height: 50px;
+      border: none;
+      border-radius: 14px;
+      background: var(--milk);
+      color: var(--ink);
+      font: 800 18px/1 var(--text);
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tbtn.small { font-size: 15px; }
+    .tbtn.on { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); background: #ffe0e8; }
+
+    @media (pointer: coarse) {
+      .touch { display: grid; }
+      .game-layout { grid-template-areas: "left board right" "touch touch touch"; }
+    }
+
+    @media (max-width: 799px) {
+      body { padding: 12px 16px; justify-content: flex-start; }
+      .deco { display: none; }
+      .app-header { margin-bottom: 10px; gap: 8px; }
+      .app-header h1 { font-size: 28px; }
+      .app-header p { font-size: 14px; }
+      .game-layout {
+        grid-template-columns: max-content minmax(96px, 200px);
+        grid-template-areas: "board hold" "board next" "board stats" "actions actions" "speed speed" "keys keys";
+        grid-template-rows: auto auto 1fr;
+        justify-content: center;
+        gap: 10px;
+        padding: 0;
+        background: none;
+        border: none;
+      }
+      .side-column { display: contents; }
+      #holdPanel { grid-area: hold; }
+      #nextPanel { grid-area: next; }
+      #statsPanel { grid-area: stats; }
+      #actionsPanel { grid-area: actions; }
+      #speedPanel { grid-area: speed; }
+      #keysPanel { grid-area: keys; }
+      .panel { padding: 8px 10px; }
+      .panel-title { margin-bottom: 6px; }
+      #statsPanel .panel-title { display: none; }
+      .stat-list { gap: 4px; }
+      .stat-item { padding-bottom: 4px; }
+      .stat-value { font-size: 17px; }
+      .actions { flex-direction: row; flex-wrap: wrap; }
+      .actions .btn { flex: 1 1 140px; width: auto; min-height: 44px; }
+      .speed-select { font-size: 16px; min-height: 44px; }
+      .board-wrapper { border-width: 4px; padding: 5px; }
+    }
+    @media (max-width: 799px) and (pointer: coarse) {
+      .game-layout { grid-template-areas: "board hold" "board next" "board stats" "touch touch" "actions actions" "speed speed" "keys keys"; }
+    }
+
+    /* 设置弹窗 */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(4, 20, 16, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop[hidden] { display: none; }
+    .modal { width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; background: var(--milk); color: var(--ink); border: 4px solid var(--pad); border-radius: 18px; padding: 18px; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+    .modal-header h2 { font: 400 24px/1.1 var(--display); color: var(--ink); }
+    .modal-close { background: transparent; border: none; color: var(--ink-2); font-size: 22px; line-height: 1; cursor: pointer; width: 40px; height: 40px; border-radius: 10px; }
+    .modal-close:hover { color: var(--ink); background: var(--milk-2); }
+    .setting-section { margin-bottom: 16px; }
+    .setting-section-title { font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; }
+    .keybind-list { display: flex; flex-direction: column; gap: 7px; }
+    .keybind-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+    .keybind-label { font-size: 14px; font-weight: 700; color: var(--ink); }
+    .keybind-slots { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .keybind-slot-wrap { display: inline-flex; align-items: center; }
+    .keybind-btn { min-width: 76px; min-height: 34px; padding: 4px 10px; border: 1px solid rgba(29, 52, 45, 0.28); border-radius: 8px; background: var(--milk); color: var(--ink); font: 700 13px/1.2 var(--text); cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+    .keybind-btn:hover { border-color: var(--leaf); }
+    .keybind-btn.empty { color: var(--ink-2); font-weight: 500; }
+    .keybind-btn.listening { border-color: var(--caramel); background: #ffe7b0; color: #6b3d05; }
+    .keybind-clear { margin-left: 3px; width: 24px; height: 28px; border: none; border-radius: 6px; background: transparent; color: var(--ink-2); font-size: 15px; cursor: pointer; }
+    .keybind-clear:hover { color: var(--berry); background: #ffe0e8; }
+    .modal-tip { font-size: 13px; color: var(--ink-2); margin-top: 6px; line-height: 1.45; }
+    .modal-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .modal-footer .btn { flex: 1 1 110px; }
+  </style>
+</head>
+<body>
+  <svg class="deco" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <path id="pad" d="M0 0 L12 -27 A70 27 0 1 1 -10 -27.3 Z" />
+    </defs>
+    <g fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="2">
+      <ellipse cx="250" cy="200" rx="150" ry="22" />
+      <ellipse cx="250" cy="200" rx="210" ry="34" />
+      <ellipse cx="1190" cy="204" rx="170" ry="24" />
+    </g>
+    <g stroke="#2b6b47" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M70 220 C 72 150 64 110 58 50" />
+      <path d="M100 220 C 100 160 106 120 118 76" />
+      <path d="M38 220 C 38 172 30 142 18 104" />
+      <path d="M1370 220 C 1372 150 1380 110 1388 58" />
+      <path d="M1404 220 C 1404 170 1410 140 1424 104" />
+    </g>
+    <g fill="#7a4f2a">
+      <ellipse cx="60" cy="72" rx="7" ry="20" />
+      <ellipse cx="114" cy="92" rx="6" ry="17" />
+      <ellipse cx="1386" cy="80" rx="7" ry="20" />
+    </g>
+    <g fill="#174a37">
+      <use href="#pad" transform="translate(196 206) scale(1.25)" />
+      <use href="#pad" transform="translate(1230 208) scale(1.15)" />
+    </g>
+    <g fill="#2f7a4c" stroke="#5fae6e" stroke-width="2.5">
+      <use href="#pad" transform="translate(190 198) scale(1.2)" />
+      <use href="#pad" transform="translate(320 212) scale(0.65) rotate(30)" />
+      <use href="#pad" transform="translate(1224 200) scale(1.1) rotate(-20)" />
+      <use href="#pad" transform="translate(1100 214) scale(0.6) rotate(12)" />
+    </g>
+  </svg>
+
+  <header class="app-header">
+    <canvas id="titleFrog" aria-hidden="true"></canvas>
+    <div>
+      <h1>奶蛙叠叠乐</h1>
+      <p>七种口味的奶蛙从天而降，排满一行它们就会跳回池塘。</p>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <aside class="side-column side-left">
+      <section class="panel" id="holdPanel">
+        <div class="panel-title">
+          <span>暂存</span>
+          <span class="tag" id="holdKeyTag">C</span>
+        </div>
+        <canvas id="holdCanvas" class="preview"></canvas>
+      </section>
+
+      <section class="panel" id="statsPanel">
+        <div class="panel-title"><span>对局数据</span></div>
+        <div class="stat-list">
+          <div class="stat-item">
+            <span class="stat-label">分数</span>
+            <span class="stat-value highlight" id="scoreVal">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">最高分</span>
+            <span class="stat-value gold" id="highScoreVal">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">等级</span>
+            <span class="stat-value" id="levelVal">1</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">已消行数</span>
+            <span class="stat-value" id="linesVal">0</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="keysPanel">
+        <div class="panel-title"><span>键盘操作</span></div>
+        <div class="controls-list" id="controlsList"></div>
+      </section>
+    </aside>
+
+    <section class="board-wrapper" id="boardWrap">
+      <canvas id="boardCanvas" aria-label="奶蛙池塘棋盘"></canvas>
+    </section>
+
+    <aside class="side-column side-right">
+      <section class="panel" id="nextPanel">
+        <div class="panel-title">
+          <span>下一只</span>
+          <span class="tag" id="nextTag">奶蛙</span>
+        </div>
+        <canvas id="nextCanvas" class="preview"></canvas>
+      </section>
+
+      <section class="panel" id="speedPanel">
+        <div class="panel-title"><span>初始速度</span></div>
+        <select class="speed-select" id="startLevelSelect" aria-label="初始速度等级"></select>
+        <div class="speed-hint" id="speedHint">每消 10 行升一级</div>
+      </section>
+
+      <section class="panel actions" id="actionsPanel">
+        <button class="btn btn-primary" id="pauseBtn" type="button">开始游戏</button>
+        <button class="btn" id="restartBtn" type="button">重新开始 (R)</button>
+        <button class="btn" id="settingsBtn" type="button">按键与速度设置</button>
+      </section>
+    </aside>
+
+    <div class="touch" id="touchPad" aria-label="触屏按键">
+      <button class="tbtn small" type="button" tabindex="-1" data-act="hold" aria-label="暂存">暂存</button>
+      <button class="tbtn" type="button" tabindex="-1" data-act="rotateCCW" aria-label="逆时针旋转">↺</button>
+      <button class="tbtn" type="button" tabindex="-1" data-act="rotateCW" aria-label="顺时针旋转">↻</button>
+      <button class="tbtn small" type="button" tabindex="-1" data-act="hardDrop" aria-label="硬降">硬降</button>
+      <button class="tbtn" type="button" tabindex="-1" data-act="moveLeft" aria-label="向左移动">←</button>
+      <button class="tbtn" type="button" tabindex="-1" data-act="softDrop" aria-label="软降">↓</button>
+      <button class="tbtn" type="button" tabindex="-1" data-act="moveRight" aria-label="向右移动">→</button>
+      <button class="tbtn small" type="button" tabindex="-1" data-act="pause" aria-label="暂停或继续">暂停</button>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">按键与初始速度</h2>
+        <button class="modal-close" id="closeSettingsBtn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div class="setting-section">
+        <div class="setting-section-title">初始速度（起始等级）</div>
+        <select class="speed-select" id="modalStartLevelSelect" aria-label="设置初始速度等级"></select>
+        <div class="modal-tip">等级越高奶蛙落得越快，对局中每消 10 行仍会继续升级。</div>
+      </div>
+
+      <div class="setting-section">
+        <div class="setting-section-title">自定义按键（每项最多主、备 2 个按键）</div>
+        <div class="keybind-list" id="keybindList"></div>
+        <div class="modal-tip">点击按键槽位后按下新按键即可绑定，按 Esc 取消；与其他功能冲突时会自动解绑旧功能。</div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" id="resetDefaultsBtn" type="button">恢复默认</button>
+        <button class="btn" id="saveAndRestartBtn" type="button">保存并重开</button>
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================================
+      // 常量：场地、手感与规则（沿用标准下落方块规则：SRS、7-bag、锁定延迟）
+      // =========================================================================
+      const COLS = 10;
+      const VISIBLE_ROWS = 20;
+      const BUFFER_ROWS = 20;
+      const TOTAL_ROWS = VISIBLE_ROWS + BUFFER_ROWS; // 0..19 隐藏缓冲行, 20..39 可见行
+
+      let CELL_SIZE = 30;
+      let BOARD_W = COLS * CELL_SIZE;
+      let BOARD_H = VISIBLE_ROWS * CELL_SIZE;
+      const PREVIEW_CELL = 22;
+
+      const DAS_MS = 167;
+      const ARR_MS = 33;
+      const LOCK_DELAY_MS = 500;
+      const MAX_LOCK_RESETS = 15;
+
+      const HIGH_SCORE_KEY = "naiwa_stack_highscore_v1";
+      const SETTINGS_KEY = "naiwa_stack_settings_v1";
+      const MAX_START_LEVEL = 20;
+
+      const DISPLAY_FONT = '"ZCOOL KuaiLe", "Microsoft YaHei", "PingFang SC", sans-serif';
+      const TEXT_FONT = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif';
+
+      const PIECE_TYPES = ["I", "O", "T", "S", "Z", "J", "L"];
+
+      // 七种口味的奶蛙配色：base 身体、light 顶部受光、dark 描边与五官
+      const FROGS = {
+        I: { name: "薄荷", base: "#8fe3d6", light: "#d6f8f2", dark: "#1f665c" },
+        O: { name: "香蕉", base: "#ffd76a", light: "#fff2c2", dark: "#85600c" },
+        T: { name: "芋泥", base: "#c4a8f6", light: "#ede4ff", dark: "#523795" },
+        S: { name: "抹茶", base: "#a8dc7c", light: "#e0f5cf", dark: "#3d6f20" },
+        Z: { name: "草莓", base: "#ff9fb2", light: "#ffdbe3", dark: "#9a2f4e" },
+        J: { name: "蓝莓", base: "#90b6fb", light: "#dae8ff", dark: "#294d9b" },
+        L: { name: "焦糖", base: "#ffb36e", light: "#ffe2c6", dark: "#904d0c" }
+      };
+      const DIM_FROG = { name: "", base: "#aab4ae", light: "#dbe1dd", dark: "#4c5752" };
+
+      // 旋转状态索引：0 = 初始, 1 = 顺时针90°, 2 = 180°, 3 = 逆时针90°
+      const SHAPES = {
+        I: [
+          [[0, 1], [1, 1], [2, 1], [3, 1]],
+          [[2, 0], [2, 1], [2, 2], [2, 3]],
+          [[0, 2], [1, 2], [2, 2], [3, 2]],
+          [[1, 0], [1, 1], [1, 2], [1, 3]]
+        ],
+        O: [
+          [[1, 0], [2, 0], [1, 1], [2, 1]],
+          [[1, 0], [2, 0], [1, 1], [2, 1]],
+          [[1, 0], [2, 0], [1, 1], [2, 1]],
+          [[1, 0], [2, 0], [1, 1], [2, 1]]
+        ],
+        T: [
+          [[1, 0], [0, 1], [1, 1], [2, 1]],
+          [[1, 0], [1, 1], [2, 1], [1, 2]],
+          [[0, 1], [1, 1], [2, 1], [1, 2]],
+          [[1, 0], [0, 1], [1, 1], [1, 2]]
+        ],
+        S: [
+          [[1, 0], [2, 0], [0, 1], [1, 1]],
+          [[1, 0], [1, 1], [2, 1], [2, 2]],
+          [[1, 1], [2, 1], [0, 2], [1, 2]],
+          [[0, 0], [0, 1], [1, 1], [1, 2]]
+        ],
+        Z: [
+          [[0, 0], [1, 0], [1, 1], [2, 1]],
+          [[2, 0], [1, 1], [2, 1], [1, 2]],
+          [[0, 1], [1, 1], [1, 2], [2, 2]],
+          [[1, 0], [0, 1], [1, 1], [0, 2]]
+        ],
+        J: [
+          [[0, 0], [0, 1], [1, 1], [2, 1]],
+          [[1, 0], [2, 0], [1, 1], [1, 2]],
+          [[0, 1], [1, 1], [2, 1], [2, 2]],
+          [[1, 0], [1, 1], [0, 2], [1, 2]]
+        ],
+        L: [
+          [[2, 0], [0, 1], [1, 1], [2, 1]],
+          [[1, 0], [1, 1], [1, 2], [2, 2]],
+          [[0, 1], [1, 1], [2, 1], [0, 2]],
+          [[0, 0], [1, 0], [1, 1], [1, 2]]
+        ]
+      };
+
+      // SRS 墙踢表（屏幕坐标系 +x 右、+y 下）
+      const JLSTZ_KICKS = {
+        "0>1": [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+        "1>0": [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+        "1>2": [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+        "2>1": [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+        "2>3": [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+        "3>2": [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+        "3>0": [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+        "0>3": [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]]
+      };
+      const I_KICKS = {
+        "0>1": [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+        "1>0": [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+        "1>2": [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+        "2>1": [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+        "2>3": [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+        "3>2": [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+        "3>0": [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+        "0>3": [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]]
+      };
+
+      const LINE_SCORES = { 1: 100, 2: 300, 3: 500, 4: 800 };
+      const CLEAR_LABELS = { 1: "呱！", 2: "呱呱！", 3: "呱呱呱！", 4: "奶蛙大合唱！" };
+
+      const ACTION_DEFS = [
+        { key: "moveLeft", label: "向左移动", defaultKeys: ["ArrowLeft"] },
+        { key: "moveRight", label: "向右移动", defaultKeys: ["ArrowRight"] },
+        { key: "softDrop", label: "软降", defaultKeys: ["ArrowDown"] },
+        { key: "hardDrop", label: "硬降", defaultKeys: ["Space"] },
+        { key: "rotateCW", label: "顺时针旋转", defaultKeys: ["ArrowUp", "KeyX"] },
+        { key: "rotateCCW", label: "逆时针旋转", defaultKeys: ["KeyZ"] },
+        { key: "hold", label: "暂存", defaultKeys: ["KeyC"] },
+        { key: "pause", label: "暂停 / 继续", defaultKeys: ["KeyP"] },
+        { key: "restart", label: "重新开始", defaultKeys: ["KeyR"] }
+      ];
+
+      const KEY_LABELS = {
+        ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓",
+        Space: "空格", Enter: "回车", ShiftLeft: "左Shift", ShiftRight: "右Shift",
+        ControlLeft: "左Ctrl", ControlRight: "右Ctrl", AltLeft: "左Alt", AltRight: "右Alt",
+        Tab: "Tab", Backspace: "退格", CapsLock: "Caps", BracketLeft: "[", BracketRight: "]",
+        Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
+        Minus: "-", Equal: "=", Backquote: "`"
+      };
+
+      const mq = (q) => (window.matchMedia ? window.matchMedia(q) : null);
+      const reduceMotionMQ = mq("(prefers-reduced-motion: reduce)");
+      const coarseMQ = mq("(pointer: coarse)");
+      const wideMQ = mq("(min-width: 800px)");
+      const reduceMotion = () => !!(reduceMotionMQ && reduceMotionMQ.matches);
+      const isCoarse = () => !!(coarseMQ && coarseMQ.matches);
+
+      // =========================================================================
+      // DOM 引用
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const boardCanvas = $("boardCanvas");
+      const holdCanvas = $("holdCanvas");
+      const nextCanvas = $("nextCanvas");
+      const titleFrogCanvas = $("titleFrog");
+
+      const scoreEl = $("scoreVal");
+      const highScoreEl = $("highScoreVal");
+      const levelEl = $("levelVal");
+      const linesEl = $("linesVal");
+      const holdKeyTagEl = $("holdKeyTag");
+      const nextTagEl = $("nextTag");
+      const controlsListEl = $("controlsList");
+      const startLevelSelect = $("startLevelSelect");
+      const speedHintEl = $("speedHint");
+      const pauseBtn = $("pauseBtn");
+      const restartBtn = $("restartBtn");
+      const settingsBtn = $("settingsBtn");
+      const touchPad = $("touchPad");
+
+      const settingsModal = $("settingsModal");
+      const closeSettingsBtn = $("closeSettingsBtn");
+      const modalStartLevelSelect = $("modalStartLevelSelect");
+      const keybindListEl = $("keybindList");
+      const resetDefaultsBtn = $("resetDefaultsBtn");
+      const saveAndRestartBtn = $("saveAndRestartBtn");
+      const saveSettingsBtn = $("saveSettingsBtn");
+
+      // =========================================================================
+      // Canvas（HiDPI）与自适应格子尺寸
+      // =========================================================================
+      const HOLD_W = 152;
+      const HOLD_H = 84;
+      const NEXT_W = 152;
+      const NEXT_H = 365;
+      const TITLE_FROG = 52;
+
+      let dpr = Math.max(window.devicePixelRatio || 1, 1);
+      let boardCtx = null;
+      let holdCtx = null;
+      let nextCtx = null;
+
+      function setupCanvas(canvas, cssWidth, cssHeight, setStyle) {
+        canvas.width = Math.round(cssWidth * dpr);
+        canvas.height = Math.round(cssHeight * dpr);
+        if (setStyle) {
+          canvas.style.width = `${cssWidth}px`;
+          canvas.style.height = `${cssHeight}px`;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return ctx;
+      }
+
+      function computeCellSize() {
+        const vw = document.documentElement.clientWidth || window.innerWidth || 1024;
+        const vh = window.innerHeight || 800;
+        const touchRows = isCoarse() ? 120 : 0;
+        let cell;
+        if (wideMQ ? wideMQ.matches : vw >= 800) {
+          cell = Math.floor((vh - 170 - touchRows) / VISIBLE_ROWS);
+        } else {
+          const byW = Math.floor((vw - 160) / COLS);
+          const byH = Math.floor((vh - 112 - touchRows) / VISIBLE_ROWS);
+          cell = Math.min(byW, byH);
+        }
+        return Math.max(16, Math.min(30, cell));
+      }
+
+      // =========================================================================
+      // 奶蛙绘制：每只奶蛙预先绘制为精灵图并缓存
+      // =========================================================================
+      function frogShapes(g, s) {
+        g.beginPath();
+        // 圆滚滚的身体
+        g.moveTo(s * 0.5, s * 0.25);
+        g.bezierCurveTo(s * 0.83, s * 0.25, s * 0.95, s * 0.48, s * 0.94, s * 0.68);
+        g.bezierCurveTo(s * 0.93, s * 0.86, s * 0.76, s * 0.92, s * 0.5, s * 0.92);
+        g.bezierCurveTo(s * 0.24, s * 0.92, s * 0.07, s * 0.86, s * 0.06, s * 0.68);
+        g.bezierCurveTo(s * 0.05, s * 0.48, s * 0.17, s * 0.25, s * 0.5, s * 0.25);
+        g.closePath();
+        // 两只鼓鼓的眼泡
+        g.moveTo(s * 0.465, s * 0.27);
+        g.arc(s * 0.3, s * 0.27, s * 0.165, 0, Math.PI * 2);
+        g.moveTo(s * 0.865, s * 0.27);
+        g.arc(s * 0.7, s * 0.27, s * 0.165, 0, Math.PI * 2);
+        // 小脚丫
+        g.moveTo(s * 0.4, s * 0.9);
+        g.ellipse(s * 0.28, s * 0.9, s * 0.12, s * 0.045, 0, 0, Math.PI * 2);
+        g.moveTo(s * 0.84, s * 0.9);
+        g.ellipse(s * 0.72, s * 0.9, s * 0.12, s * 0.045, 0, 0, Math.PI * 2);
+      }
+
+      function paintFrog(g, s, pal, variant, dim) {
+        const lw = Math.max(1, s * 0.05);
+        g.lineJoin = "round";
+        g.lineCap = "round";
+
+        if (variant === "ghost") {
+          frogShapes(g, s);
+          g.globalAlpha = 0.9;
+          g.strokeStyle = pal.base;
+          g.lineWidth = lw * 1.5;
+          g.stroke();
+          g.globalAlpha = 1;
+          g.globalCompositeOperation = "destination-out";
+          frogShapes(g, s);
+          g.fill();
+          g.globalCompositeOperation = "source-over";
+          frogShapes(g, s);
+          g.globalAlpha = 0.16;
+          g.fillStyle = pal.base;
+          g.fill();
+          g.globalAlpha = 1;
+          return;
+        }
+
+        if (variant === "white") {
+          frogShapes(g, s);
+          g.lineWidth = lw * 2;
+          g.strokeStyle = "#fff";
+          g.stroke();
+          g.fillStyle = "#fff";
+          g.fill();
+          return;
+        }
+
+        // 描边：先粗描再填充，得到一条连贯的贴纸外轮廓
+        frogShapes(g, s);
+        g.strokeStyle = pal.dark;
+        g.lineWidth = lw * 2;
+        g.stroke();
+        const grad = g.createLinearGradient(0, s * 0.1, 0, s * 0.92);
+        grad.addColorStop(0, pal.light);
+        grad.addColorStop(0.42, pal.base);
+        grad.addColorStop(1, pal.base);
+        g.fillStyle = grad;
+        g.fill();
+
+        // 暗部
+        g.save();
+        frogShapes(g, s);
+        g.clip();
+        g.globalAlpha = 0.2;
+        g.fillStyle = pal.dark;
+        g.beginPath();
+        g.ellipse(s * 0.62, s * 1.0, s * 0.5, s * 0.22, -0.15, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+
+        // 奶白肚皮与受光点
+        g.fillStyle = "rgba(255, 251, 242, 0.92)";
+        g.beginPath();
+        g.ellipse(s * 0.5, s * 0.73, s * 0.25, s * 0.13, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "rgba(255, 255, 255, 0.6)";
+        g.beginPath();
+        g.ellipse(s * 0.19, s * 0.5, s * 0.04, s * 0.075, 0.35, 0, Math.PI * 2);
+        g.fill();
+
+        // 眼睛
+        const eyes = [s * 0.3, s * 0.7];
+        if (variant === "blink") {
+          g.strokeStyle = pal.dark;
+          g.lineWidth = lw * 1.1;
+          for (let i = 0; i < 2; i++) {
+            g.beginPath();
+            g.arc(eyes[i], s * 0.31, s * 0.07, Math.PI * 1.15, Math.PI * 1.85);
+            g.stroke();
+          }
+        } else {
+          const lookDown = variant === "look" ? s * 0.03 : 0;
+          for (let i = 0; i < 2; i++) {
+            const ex = eyes[i];
+            g.fillStyle = "#fff";
+            g.beginPath();
+            g.arc(ex, s * 0.27, s * 0.1, 0, Math.PI * 2);
+            g.fill();
+            g.strokeStyle = pal.dark;
+            g.lineWidth = lw * 0.6;
+            g.stroke();
+            const px = ex + (i === 0 ? s * 0.012 : -s * 0.012);
+            const py = s * 0.27 + lookDown;
+            g.fillStyle = "#1b2420";
+            g.beginPath();
+            g.arc(px, py, s * 0.058, 0, Math.PI * 2);
+            g.fill();
+            g.fillStyle = "#fff";
+            g.beginPath();
+            g.arc(px - s * 0.02, py - s * 0.022, s * 0.021, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+
+        // 腮红
+        g.fillStyle = dim ? "rgba(120, 120, 120, 0.25)" : "rgba(255, 105, 140, 0.5)";
+        g.beginPath();
+        g.ellipse(s * 0.21, s * 0.56, s * 0.075, s * 0.045, 0, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        g.ellipse(s * 0.79, s * 0.56, s * 0.075, s * 0.045, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // ω 小嘴
+        g.strokeStyle = pal.dark;
+        g.lineWidth = lw * 0.8;
+        g.beginPath();
+        g.arc(s * 0.455, s * 0.5, s * 0.045, 0.05 * Math.PI, 0.95 * Math.PI);
+        g.stroke();
+        g.beginPath();
+        g.arc(s * 0.545, s * 0.5, s * 0.045, 0.05 * Math.PI, 0.95 * Math.PI);
+        g.stroke();
+      }
+
+      const spriteCache = new Map();
+
+      function getSprite(type, variant, size) {
+        const key = `${type}|${variant}|${size}`;
+        let c = spriteCache.get(key);
+        if (!c) {
+          c = document.createElement("canvas");
+          const px = Math.max(1, Math.round(size * dpr));
+          c.width = px;
+          c.height = px;
+          const g = c.getContext("2d");
+          g.scale(px / size, px / size);
+          const dim = variant === "dim";
+          paintFrog(g, size, dim ? DIM_FROG : FROGS[type], dim ? "idle" : variant, dim);
+          spriteCache.set(key, c);
+        }
+        return c;
+      }
+
+      function drawFrog(ctx, x, y, size, type, variant = "idle") {
+        const s = Math.round(size);
+        ctx.drawImage(getSprite(type, variant, s), x, y, s, s);
+      }
+
+      function isBlinking(c, r, t) {
+        if (reduceMotion()) return false;
+        const h = (Math.imul(c + 1, 2654435761) ^ Math.imul(r + 7, 40503)) >>> 0;
+        const period = 3200 + (h % 4200);
+        return (t + h) % period < 150;
+      }
+
+      function paintTitleFrog() {
+        if (!titleFrogCanvas) return;
+        const g = setupCanvas(titleFrogCanvas, TITLE_FROG, TITLE_FROG, true);
+        g.clearRect(0, 0, TITLE_FROG, TITLE_FROG);
+        paintFrog(g, TITLE_FROG, FROGS.Z, "idle", false);
+      }
+
+      function applyLayout(force) {
+        const nextDpr = Math.max(window.devicePixelRatio || 1, 1);
+        const nextCell = computeCellSize();
+        const dprChanged = nextDpr !== dpr;
+        if (!force && !dprChanged && nextCell === CELL_SIZE) return;
+        dpr = nextDpr;
+        CELL_SIZE = nextCell;
+        BOARD_W = COLS * CELL_SIZE;
+        BOARD_H = VISIBLE_ROWS * CELL_SIZE;
+        spriteCache.clear();
+        boardCtx = setupCanvas(boardCanvas, BOARD_W, BOARD_H, true);
+        if (force || dprChanged) {
+          holdCtx = setupCanvas(holdCanvas, HOLD_W, HOLD_H, false);
+          nextCtx = setupCanvas(nextCanvas, NEXT_W, NEXT_H, false);
+          paintTitleFrog();
+        }
+      }
+
+      // =========================================================================
+      // 存储与设置
+      // =========================================================================
+      function createDefaultSettings() {
+        const keybinds = {};
+        for (let i = 0; i < ACTION_DEFS.length; i++) {
+          keybinds[ACTION_DEFS[i].key] = [...ACTION_DEFS[i].defaultKeys];
+        }
+        return { startLevel: 1, keybinds };
+      }
+
+      function sanitizeSettings(raw) {
+        const defaults = createDefaultSettings();
+        if (!raw || typeof raw !== "object") return defaults;
+
+        const lvl = parseInt(raw.startLevel, 10);
+        const startLevel = Number.isFinite(lvl) ? Math.min(Math.max(lvl, 1), MAX_START_LEVEL) : 1;
+
+        const keybinds = {};
+        const usedCodes = new Set();
+        const rawBinds = raw.keybinds && typeof raw.keybinds === "object" ? raw.keybinds : {};
+
+        for (let i = 0; i < ACTION_DEFS.length; i++) {
+          const def = ACTION_DEFS[i];
+          const candidate = Array.isArray(rawBinds[def.key]) ? rawBinds[def.key] : def.defaultKeys;
+          const clean = [];
+          for (let j = 0; j < candidate.length && clean.length < 2; j++) {
+            const code = candidate[j];
+            if (typeof code === "string" && code.length > 0 && code !== "Escape" && !usedCodes.has(code)) {
+              clean.push(code);
+              usedCodes.add(code);
+            }
+          }
+          if (clean.length === 0) {
+            for (let j = 0; j < def.defaultKeys.length && clean.length < 2; j++) {
+              const code = def.defaultKeys[j];
+              if (!usedCodes.has(code)) {
+                clean.push(code);
+                usedCodes.add(code);
+              }
+            }
+          }
+          keybinds[def.key] = clean;
+        }
+        return { startLevel, keybinds };
+      }
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(SETTINGS_KEY);
+          if (!raw) return createDefaultSettings();
+          return sanitizeSettings(JSON.parse(raw));
+        } catch {
+          return createDefaultSettings();
+        }
+      }
+
+      function saveSettings(nextSettings = settings) {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(nextSettings));
+        } catch {
+          // 忽略受限环境下的存储异常
+        }
+      }
+
+      function formatKeyCode(code) {
+        if (!code) return "未绑定";
+        if (KEY_LABELS[code]) return KEY_LABELS[code];
+        if (code.startsWith("Key") && code.length === 4) return code.slice(3);
+        if (code.startsWith("Digit") && code.length === 6) return code.slice(5);
+        if (code.startsWith("Numpad")) return `小键盘${code.slice(6)}`;
+        return code;
+      }
+
+      function formatActionKeys(actionKey, sep = " / ") {
+        const codes = settings.keybinds[actionKey] || [];
+        if (codes.length === 0) return "未绑定";
+        return codes.map(formatKeyCode).join(sep);
+      }
+
+      function matchesAction(code, actionKey) {
+        const codes = settings.keybinds[actionKey];
+        return Array.isArray(codes) && codes.includes(code);
+      }
+
+      function actionForCode(code) {
+        for (let i = 0; i < ACTION_DEFS.length; i++) {
+          if (matchesAction(code, ACTION_DEFS[i].key)) return ACTION_DEFS[i].key;
+        }
+        return null;
+      }
+
+      function isGameBoundKey(code) {
+        return actionForCode(code) !== null;
+      }
+
+      let settings = loadSettings();
+
+      function loadHighScore() {
+        try {
+          const val = parseInt(localStorage.getItem(HIGH_SCORE_KEY) || "0", 10);
+          return Number.isFinite(val) && val > 0 ? val : 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveHighScore(val) {
+        try {
+          localStorage.setItem(HIGH_SCORE_KEY, String(val));
+        } catch {
+          // 忽略受限环境下的存储异常
+        }
+      }
+
+      function createEmptyBoard() {
+        return Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(null));
+      }
+
+      function generateShuffledBag() {
+        const bag = [...PIECE_TYPES];
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+        return bag;
+      }
+
+      function getGravityIntervalMs(level) {
+        const effLevel = Math.min(Math.max(level, 1), 20);
+        const seconds = Math.pow(0.8 - (effLevel - 1) * 0.007, effLevel - 1);
+        return Math.max(seconds * 1000, 1);
+      }
+
+      function formatDropSpeed(level) {
+        const interval = getGravityIntervalMs(level);
+        return interval <= 1.5
+          ? "20G 极速"
+          : `${(interval / 1000).toFixed(interval >= 100 ? 2 : 3)}秒/格`;
+      }
+
+      // =========================================================================
+      // 游戏状态
+      // =========================================================================
+      const state = {
+        phase: "title", // "title" | "playing"
+        board: createEmptyBoard(),
+        bagQueue: [],
+        active: null,
+        holdType: null,
+        canHold: true,
+        score: 0,
+        highScore: loadHighScore(),
+        lines: 0,
+        level: 1,
+        gameStartLevel: 1,
+        combo: -1,
+        b2bActive: false,
+        paused: false,
+        gameOver: false,
+        isNewRecord: false,
+
+        gravityTimer: 0,
+        lockTimer: 0,
+        lockResets: 0,
+
+        lineFlashes: [], // { row, ttl, maxTtl }
+        banners: [],     // { text, subtext, color, ttl, maxTtl }
+        hoppers: []      // 消行后跳走的奶蛙 { type, x, y, vx, vy, ttl, maxTtl }（单位：格）
+      };
+
+      const input = {
+        leftHeld: false,
+        rightHeld: false,
+        downHeld: false,
+        activeDir: 0,
+        dasTimer: 0,
+        arrTimer: 0,
+        dasCharged: false
+      };
+
+      // 标题画面的摆拍池塘：底部几排奶蛙，右侧留一口井，一只薄荷奶蛙正要落下
+      const DEMO = (() => {
+        const rows = [
+          "...ZZ.....",
+          "L...ZZ.OO.",
+          "LJJTTTSOO.",
+          "LJZZTSSIJ.",
+          "OOSZZLLIJ.",
+          "OOSSTLLIJ."
+        ];
+        const board = createEmptyBoard();
+        const top = TOTAL_ROWS - rows.length;
+        rows.forEach((line, i) => {
+          for (let c = 0; c < COLS; c++) {
+            const ch = line[c];
+            board[top + i][c] = ch === "." ? null : ch;
+          }
+        });
+        const piece = { type: "I", rot: 1, x: 7, y: BUFFER_ROWS + 8, lowestY: 0 };
+        return { board, piece };
+      })();
+
+      // =========================================================================
+      // 方块几何与碰撞
+      // =========================================================================
+      function getPieceCells(type, rot, x, y) {
+        return SHAPES[type][rot].map(([dx, dy]) => [x + dx, y + dy]);
+      }
+
+      function isValidPositionOn(board, type, rot, x, y) {
+        const cells = SHAPES[type][rot];
+        for (let i = 0; i < cells.length; i++) {
+          const cx = x + cells[i][0];
+          const cy = y + cells[i][1];
+          if (cx < 0 || cx >= COLS || cy < 0 || cy >= TOTAL_ROWS) return false;
+          if (board[cy][cx] !== null) return false;
+        }
+        return true;
+      }
+
+      function isValidPosition(type, rot, x, y) {
+        return isValidPositionOn(state.board, type, rot, x, y);
+      }
+
+      function getMaxMinoY(piece) {
+        const cells = SHAPES[piece.type][piece.rot];
+        let maxY = -1;
+        for (let i = 0; i < cells.length; i++) {
+          const cy = piece.y + cells[i][1];
+          if (cy > maxY) maxY = cy;
+        }
+        return maxY;
+      }
+
+      function isGrounded(piece = state.active) {
+        if (!piece) return false;
+        return !isValidPosition(piece.type, piece.rot, piece.x, piece.y + 1);
+      }
+
+      function getGhostYOn(board, piece) {
+        if (!piece) return 0;
+        let gy = piece.y;
+        while (isValidPositionOn(board, piece.type, piece.rot, piece.x, gy + 1)) gy++;
+        return gy;
+      }
+
+      function getGhostY(piece = state.active) {
+        return getGhostYOn(state.board, piece);
+      }
+
+      // =========================================================================
+      // 7-Bag 队列与生成
+      // =========================================================================
+      function ensureQueue() {
+        while (state.bagQueue.length < 14) {
+          state.bagQueue.push(...generateShuffledBag());
+        }
+      }
+
+      function createPiece(type) {
+        // 水平居中（第 3 列起），位于缓冲区底部（第 18 行起）
+        return { type, rot: 0, x: 3, y: BUFFER_ROWS - 2, lowestY: 0 };
+      }
+
+      function spawnPiece(type) {
+        const piece = createPiece(type);
+        if (!isValidPosition(piece.type, piece.rot, piece.x, piece.y)) {
+          state.active = null;
+          triggerGameOver();
+          return false;
+        }
+        if (isValidPosition(piece.type, piece.rot, piece.x, piece.y + 1)) {
+          piece.y += 1;
+        }
+        piece.lowestY = getMaxMinoY(piece);
+        state.active = piece;
+        state.gravityTimer = 0;
+        state.lockTimer = 0;
+        state.lockResets = 0;
+        return true;
+      }
+
+      function spawnNextFromQueue() {
+        ensureQueue();
+        const nextType = state.bagQueue.shift();
+        ensureQueue();
+        spawnPiece(nextType);
+      }
+
+      // =========================================================================
+      // 移动、旋转（SRS）、暂存与锁定
+      // =========================================================================
+      function handlePostMoveOrRotate(wasGroundedBefore) {
+        const piece = state.active;
+        if (!piece) return;
+        const currentMaxY = getMaxMinoY(piece);
+        if (currentMaxY > piece.lowestY) {
+          piece.lowestY = currentMaxY;
+          state.lockResets = 0;
+          state.lockTimer = 0;
+        } else if (wasGroundedBefore || isGrounded(piece)) {
+          if (state.lockResets < MAX_LOCK_RESETS) {
+            state.lockTimer = 0;
+            state.lockResets += 1;
+          }
+        }
+      }
+
+      function tryMove(dx, dy) {
+        const piece = state.active;
+        if (!piece || state.paused || state.gameOver) return false;
+        const wasGrounded = isGrounded(piece);
+        if (isValidPosition(piece.type, piece.rot, piece.x + dx, piece.y + dy)) {
+          piece.x += dx;
+          piece.y += dy;
+          if (dx !== 0) {
+            handlePostMoveOrRotate(wasGrounded);
+          } else if (dy > 0) {
+            const currentMaxY = getMaxMinoY(piece);
+            if (currentMaxY > piece.lowestY) {
+              piece.lowestY = currentMaxY;
+              state.lockResets = 0;
+            }
+            state.lockTimer = 0;
+          }
+          return true;
+        }
+        return false;
+      }
+
+      function tryRotate(dir) {
+        const piece = state.active;
+        if (!piece || state.paused || state.gameOver) return false;
+        const fromRot = piece.rot;
+        const toRot = (fromRot + dir + 4) % 4;
+        const wasGrounded = isGrounded(piece);
+
+        if (piece.type === "O") {
+          piece.rot = toRot;
+          handlePostMoveOrRotate(wasGrounded);
+          return true;
+        }
+
+        const kicks = piece.type === "I" ? I_KICKS[`${fromRot}>${toRot}`] : JLSTZ_KICKS[`${fromRot}>${toRot}`];
+        for (let i = 0; i < kicks.length; i++) {
+          const [kx, ky] = kicks[i];
+          if (isValidPosition(piece.type, toRot, piece.x + kx, piece.y + ky)) {
+            piece.rot = toRot;
+            piece.x += kx;
+            piece.y += ky;
+            handlePostMoveOrRotate(wasGrounded);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function hardDrop() {
+        const piece = state.active;
+        if (!piece || state.paused || state.gameOver) return;
+        const ghostY = getGhostY(piece);
+        const dist = ghostY - piece.y;
+        if (dist > 0) {
+          piece.y = ghostY;
+          addScore(dist * 2);
+        }
+        lockActivePiece();
+      }
+
+      function holdCurrentPiece() {
+        const piece = state.active;
+        if (!piece || !state.canHold || state.paused || state.gameOver) return;
+        const currentType = piece.type;
+        state.canHold = false;
+        if (state.holdType === null) {
+          state.holdType = currentType;
+          spawnNextFromQueue();
+        } else {
+          const swapType = state.holdType;
+          state.holdType = currentType;
+          spawnPiece(swapType);
+        }
+      }
+
+      function addScore(points) {
+        if (points <= 0) return;
+        state.score += points;
+        if (state.score > state.highScore) {
+          state.highScore = state.score;
+          state.isNewRecord = true;
+          saveHighScore(state.highScore);
+        }
+      }
+
+      function pushBanner(text, subtext = "", color = "#8fe3d6") {
+        state.banners = [{ text, subtext, color, ttl: 1100, maxTtl: 1100 }];
+      }
+
+      function spawnHopper(type, col, visRow) {
+        if (state.hoppers.length > 80) return;
+        state.hoppers.push({
+          type,
+          x: col,
+          y: visRow,
+          vx: (Math.random() - 0.5) * 0.009,
+          vy: -(0.011 + Math.random() * 0.007),
+          ttl: 760,
+          maxTtl: 760
+        });
+      }
+
+      function lockActivePiece() {
+        const piece = state.active;
+        if (!piece) return;
+
+        const cells = getPieceCells(piece.type, piece.rot, piece.x, piece.y);
+        let allAboveSkyline = true;
+        for (let i = 0; i < cells.length; i++) {
+          const [cx, cy] = cells[i];
+          if (cy >= BUFFER_ROWS) allAboveSkyline = false;
+          state.board[cy][cx] = piece.type;
+        }
+        state.active = null;
+
+        const clearedRows = [];
+        for (let r = 0; r < TOTAL_ROWS; r++) {
+          if (state.board[r].every((cell) => cell !== null)) clearedRows.push(r);
+        }
+
+        if (clearedRows.length > 0) {
+          const hop = !reduceMotion();
+          for (let i = 0; i < clearedRows.length; i++) {
+            const rowIdx = clearedRows[i];
+            if (rowIdx >= BUFFER_ROWS) {
+              state.lineFlashes.push({ row: rowIdx, ttl: 220, maxTtl: 220 });
+              if (hop) {
+                for (let c = 0; c < COLS; c++) spawnHopper(state.board[rowIdx][c], c, rowIdx - BUFFER_ROWS);
+              }
+            }
+          }
+
+          const remaining = state.board.filter((_, idx) => !clearedRows.includes(idx));
+          while (remaining.length < TOTAL_ROWS) remaining.unshift(Array(COLS).fill(null));
+          state.board = remaining;
+
+          const count = clearedRows.length;
+          let linePoints = (LINE_SCORES[count] || 0) * state.level;
+          let isB2BTriggered = false;
+          if (count === 4) {
+            if (state.b2bActive) {
+              linePoints = Math.round(linePoints * 1.5);
+              isB2BTriggered = true;
+            }
+            state.b2bActive = true;
+          } else {
+            state.b2bActive = false;
+          }
+
+          state.combo += 1;
+          const comboPoints = state.combo > 0 ? 50 * state.combo * state.level : 0;
+          const gained = linePoints + comboPoints;
+          addScore(gained);
+
+          state.lines += count;
+          state.level = settings.startLevel + Math.floor(state.lines / 10);
+
+          const label = CLEAR_LABELS[count] || `消 ${count} 行`;
+          const tags = [];
+          if (isB2BTriggered) tags.push("B2B ×1.5");
+          if (state.combo > 0) tags.push(`连击 ×${state.combo}`);
+          const sub = tags.length > 0 ? `${tags.join("  ")}  +${gained}` : `+${gained}`;
+          const color = count === 4 ? "#ffd76a" : isB2BTriggered ? "#ff9fb2" : "#d6f8f2";
+          pushBanner(label, sub, color);
+        } else {
+          state.combo = -1;
+          if (allAboveSkyline) {
+            triggerGameOver();
+            updateHud();
+            return;
+          }
+        }
+
+        state.canHold = true;
+        spawnNextFromQueue();
+        updateHud();
+      }
+
+      function clearHeldInputs() {
+        input.leftHeld = false;
+        input.rightHeld = false;
+        input.downHeld = false;
+        input.activeDir = 0;
+        input.dasTimer = 0;
+        input.arrTimer = 0;
+        input.dasCharged = false;
+        if (touchPad) touchPad.querySelectorAll(".tbtn.on").forEach((b) => b.classList.remove("on"));
+      }
+
+      function updateActionButtonsText() {
+        if (pauseBtn) {
+          pauseBtn.textContent = state.phase === "title"
+            ? "开始游戏"
+            : `${state.paused ? "继续游戏" : "暂停游戏"} (${formatActionKeys("pause")})`;
+        }
+        if (restartBtn) restartBtn.textContent = `重新开始 (${formatActionKeys("restart")})`;
+        if (holdKeyTagEl) holdKeyTagEl.textContent = formatActionKeys("hold");
+      }
+
+      function updateSpeedHint() {
+        if (!speedHintEl) return;
+        const speedText = formatDropSpeed(settings.startLevel);
+        const isMidGame = state.phase === "playing" && !state.gameOver && (state.score > 0 || state.lines > 0);
+        if (isMidGame && settings.startLevel !== state.gameStartLevel) {
+          speedHintEl.textContent = `下局将从 ${settings.startLevel} 级（${speedText}）开始`;
+          speedHintEl.classList.add("pending");
+        } else {
+          speedHintEl.textContent = `初始下落 ${speedText}，每 10 行升 1 级`;
+          speedHintEl.classList.remove("pending");
+        }
+      }
+
+      function triggerGameOver() {
+        state.gameOver = true;
+        state.paused = false;
+        clearHeldInputs();
+        updateActionButtonsText();
+        updateHud();
+      }
+
+      // =========================================================================
+      // 控制与主循环
+      // =========================================================================
+      function resetGame() {
+        state.phase = "playing";
+        state.board = createEmptyBoard();
+        state.bagQueue = [];
+        state.active = null;
+        state.holdType = null;
+        state.canHold = true;
+        state.score = 0;
+        state.lines = 0;
+        state.gameStartLevel = settings.startLevel;
+        state.level = settings.startLevel;
+        state.combo = -1;
+        state.b2bActive = false;
+        state.paused = false;
+        state.gameOver = false;
+        state.isNewRecord = false;
+        state.gravityTimer = 0;
+        state.lockTimer = 0;
+        state.lockResets = 0;
+        state.lineFlashes = [];
+        state.banners = [];
+        state.hoppers = [];
+
+        clearHeldInputs();
+        updateActionButtonsText();
+        ensureQueue();
+        spawnNextFromQueue();
+        updateHud();
+      }
+
+      function togglePause() {
+        if (state.gameOver || state.phase !== "playing") return;
+        state.paused = !state.paused;
+        updateActionButtonsText();
+        if (state.paused) clearHeldInputs();
+      }
+
+      function updateHud() {
+        scoreEl.textContent = state.score.toLocaleString("zh-CN");
+        highScoreEl.textContent = state.highScore.toLocaleString("zh-CN");
+        levelEl.textContent = String(state.level);
+        linesEl.textContent = String(state.lines);
+        updateSpeedHint();
+      }
+
+      function startDir(dir) {
+        input.activeDir = dir;
+        input.dasTimer = 0;
+        input.arrTimer = 0;
+        input.dasCharged = false;
+      }
+
+      // 键盘与触屏共用的按下 / 松开处理
+      function pressAction(action, repeat) {
+        if (repeat || !action) return;
+        if (state.phase === "title" || action === "restart") {
+          resetGame();
+          return;
+        }
+        if (action === "pause") {
+          togglePause();
+          return;
+        }
+        if (state.paused || state.gameOver) return;
+
+        switch (action) {
+          case "moveLeft":
+            input.leftHeld = true;
+            startDir(-1);
+            tryMove(-1, 0);
+            break;
+          case "moveRight":
+            input.rightHeld = true;
+            startDir(1);
+            tryMove(1, 0);
+            break;
+          case "softDrop":
+            input.downHeld = true;
+            if (tryMove(0, 1)) {
+              addScore(1);
+              updateHud();
+              state.gravityTimer = 0;
+            }
+            break;
+          case "hardDrop":
+            hardDrop();
+            break;
+          case "rotateCW":
+            tryRotate(1);
+            break;
+          case "rotateCCW":
+            tryRotate(-1);
+            break;
+          case "hold":
+            holdCurrentPiece();
+            break;
+          default:
+            break;
+        }
+      }
+
+      function releaseAction(action) {
+        if (action === "moveLeft") {
+          input.leftHeld = false;
+          if (input.rightHeld) {
+            if (input.activeDir !== 1) startDir(1);
+          } else {
+            input.activeDir = 0;
+          }
+        } else if (action === "moveRight") {
+          input.rightHeld = false;
+          if (input.leftHeld) {
+            if (input.activeDir !== -1) startDir(-1);
+          } else {
+            input.activeDir = 0;
+          }
+        } else if (action === "softDrop") {
+          input.downHeld = false;
+        }
+      }
+
+      function update(dt) {
+        for (let i = state.lineFlashes.length - 1; i >= 0; i--) {
+          state.lineFlashes[i].ttl -= dt;
+          if (state.lineFlashes[i].ttl <= 0) state.lineFlashes.splice(i, 1);
+        }
+        for (let i = state.banners.length - 1; i >= 0; i--) {
+          state.banners[i].ttl -= dt;
+          if (state.banners[i].ttl <= 0) state.banners.splice(i, 1);
+        }
+        for (let i = state.hoppers.length - 1; i >= 0; i--) {
+          const h = state.hoppers[i];
+          h.ttl -= dt;
+          h.vy += 0.000045 * dt;
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          if (h.ttl <= 0) state.hoppers.splice(i, 1);
+        }
+
+        if (state.phase !== "playing" || state.paused || state.gameOver || !state.active) return;
+
+        // 1. 左右移动（DAS / ARR）
+        if (input.activeDir !== 0) {
+          let runArr = false;
+          if (!input.dasCharged) {
+            input.dasTimer += dt;
+            if (input.dasTimer >= DAS_MS) {
+              input.dasCharged = true;
+              input.arrTimer = input.dasTimer - DAS_MS;
+              tryMove(input.activeDir, 0);
+              runArr = true;
+            }
+          } else {
+            input.arrTimer += dt;
+            runArr = true;
+          }
+          if (runArr) {
+            while (input.arrTimer >= ARR_MS) {
+              input.arrTimer -= ARR_MS;
+              if (!tryMove(input.activeDir, 0)) break;
+            }
+          }
+        }
+
+        // 2. 重力与软降
+        const baseInterval = getGravityIntervalMs(state.level);
+        const dropInterval = input.downHeld ? Math.max(baseInterval / 20, 1) : baseInterval;
+
+        if (!isGrounded(state.active)) {
+          state.gravityTimer += dt;
+          while (state.gravityTimer >= dropInterval && state.active && !isGrounded(state.active)) {
+            state.gravityTimer -= dropInterval;
+            if (tryMove(0, 1) && input.downHeld) addScore(1);
+          }
+          if (state.active && isGrounded(state.active)) state.gravityTimer = 0;
+          updateHud();
+        } else {
+          // 3. 触底锁定延迟（0.5 秒，最多 15 次移动/旋转重置）
+          state.gravityTimer = 0;
+          state.lockTimer += dt;
+          if (state.lockTimer >= LOCK_DELAY_MS) lockActivePiece();
+        }
+      }
+
+      // =========================================================================
+      // Canvas 绘制
+      // =========================================================================
+      let clock = 0;
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawCenteredPiece(ctx, type, boxX, boxY, boxW, boxH, cellSize, dim) {
+        const cells = SHAPES[type][0];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < cells.length; i++) {
+          const [cx, cy] = cells[i];
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+        }
+        const startX = boxX + (boxW - (maxX - minX + 1) * cellSize) / 2;
+        const startY = boxY + (boxH - (maxY - minY + 1) * cellSize) / 2;
+        for (let i = 0; i < cells.length; i++) {
+          const [cx, cy] = cells[i];
+          drawFrog(ctx, startX + (cx - minX) * cellSize, startY + (cy - minY) * cellSize, cellSize, type, dim ? "dim" : "idle");
+        }
+      }
+
+      function drawBoardBackground() {
+        const ctx = boardCtx;
+        const grad = ctx.createLinearGradient(0, 0, 0, BOARD_H);
+        grad.addColorStop(0, "#14403a");
+        grad.addColorStop(1, "#0a2420");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+
+        ctx.strokeStyle = "rgba(190, 235, 215, 0.07)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 1; c < COLS; c++) {
+          const x = c * CELL_SIZE + 0.5;
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, BOARD_H);
+        }
+        for (let r = 1; r < VISIBLE_ROWS; r++) {
+          const y = r * CELL_SIZE + 0.5;
+          ctx.moveTo(0, y);
+          ctx.lineTo(BOARD_W, y);
+        }
+        ctx.stroke();
+
+        // 水面涟漪
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(BOARD_W * 0.28, BOARD_H * 0.2, CELL_SIZE * 2.2, CELL_SIZE * 0.6, 0, 0, Math.PI * 2);
+        ctx.moveTo(BOARD_W * 0.72 + CELL_SIZE * 1.6, BOARD_H * 0.42);
+        ctx.ellipse(BOARD_W * 0.72, BOARD_H * 0.42, CELL_SIZE * 1.6, CELL_SIZE * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function drawStack(board, t) {
+        for (let r = BUFFER_ROWS; r < TOTAL_ROWS; r++) {
+          const visR = r - BUFFER_ROWS;
+          for (let c = 0; c < COLS; c++) {
+            const type = board[r][c];
+            if (type) {
+              drawFrog(boardCtx, c * CELL_SIZE, visR * CELL_SIZE, CELL_SIZE, type, isBlinking(c, r, t) ? "blink" : "idle");
+            }
+          }
+        }
+      }
+
+      function drawPieceWithGhost(board, piece, lockPulse) {
+        const ghostY = getGhostYOn(board, piece);
+        if (ghostY !== piece.y) {
+          const ghostCells = getPieceCells(piece.type, piece.rot, piece.x, ghostY);
+          for (let i = 0; i < ghostCells.length; i++) {
+            const [cx, cy] = ghostCells[i];
+            if (cy >= BUFFER_ROWS) {
+              drawFrog(boardCtx, cx * CELL_SIZE, (cy - BUFFER_ROWS) * CELL_SIZE, CELL_SIZE, piece.type, "ghost");
+            }
+          }
+        }
+        const activeCells = getPieceCells(piece.type, piece.rot, piece.x, piece.y);
+        for (let i = 0; i < activeCells.length; i++) {
+          const [cx, cy] = activeCells[i];
+          if (cy >= BUFFER_ROWS) {
+            const px = cx * CELL_SIZE;
+            const py = (cy - BUFFER_ROWS) * CELL_SIZE;
+            drawFrog(boardCtx, px, py, CELL_SIZE, piece.type, "look");
+            if (lockPulse > 0) {
+              boardCtx.save();
+              boardCtx.globalAlpha = lockPulse * 0.4;
+              drawFrog(boardCtx, px, py, CELL_SIZE, piece.type, "white");
+              boardCtx.restore();
+            }
+          }
+        }
+      }
+
+      function startPromptText() {
+        return isCoarse() ? "轻点任意按键开始" : `按 ${formatActionKeys("hardDrop")} 或 回车 开始`;
+      }
+
+      function drawTitleCard() {
+        const ctx = boardCtx;
+        const C = CELL_SIZE;
+        const x = C * 0.6;
+        const y = C * 1.1;
+        const w = BOARD_W - C * 1.2;
+        const h = C * 6.3;
+        ctx.save();
+        roundRectPath(ctx, x, y, w, h, C * 0.5);
+        ctx.fillStyle = "rgba(255, 248, 236, 0.97)";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#5aa86a";
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#1d342d";
+        ctx.font = `400 ${Math.round(C * 1.15)}px ${DISPLAY_FONT}`;
+        ctx.fillText("奶蛙叠叠乐", BOARD_W / 2, y + C * 1.25);
+
+        ctx.fillStyle = "#536860";
+        ctx.font = `500 ${Math.max(13, Math.round(C * 0.46))}px ${TEXT_FONT}`;
+        ctx.fillText("排满一行，奶蛙就跳回池塘", BOARD_W / 2, y + C * 2.35);
+
+        const fs = Math.round(C * 0.72);
+        const gap = Math.max(2, Math.round(C * 0.08));
+        let fx = BOARD_W / 2 - (7 * fs + 6 * gap) / 2;
+        for (let i = 0; i < PIECE_TYPES.length; i++) {
+          drawFrog(ctx, fx, y + C * 3.05, fs, PIECE_TYPES[i], "idle");
+          fx += fs + gap;
+        }
+
+        ctx.fillStyle = "#2f7d5b";
+        ctx.font = `700 ${Math.max(14, Math.round(C * 0.52))}px ${TEXT_FONT}`;
+        ctx.fillText(startPromptText(), BOARD_W / 2, y + C * 5.15);
+        ctx.restore();
+      }
+
+      function drawOverlay(alpha) {
+        boardCtx.fillStyle = `rgba(6, 26, 22, ${alpha})`;
+        boardCtx.fillRect(0, 0, BOARD_W, BOARD_H);
+      }
+
+      function renderBoard() {
+        const ctx = boardCtx;
+        const C = CELL_SIZE;
+        const f = C / 30;
+        const small = (px) => Math.max(13, Math.round(px * f));
+        ctx.clearRect(0, 0, BOARD_W, BOARD_H);
+        drawBoardBackground();
+
+        if (state.phase === "title") {
+          drawStack(DEMO.board, clock);
+          drawPieceWithGhost(DEMO.board, DEMO.piece, 0);
+          drawTitleCard();
+          return;
+        }
+
+        drawStack(state.board, state.gameOver ? 0 : clock);
+
+        // 消行闪光
+        for (let i = 0; i < state.lineFlashes.length; i++) {
+          const flash = state.lineFlashes[i];
+          const progress = flash.ttl / flash.maxTtl;
+          ctx.fillStyle = `rgba(255, 250, 235, ${progress * 0.7})`;
+          ctx.fillRect(0, (flash.row - BUFFER_ROWS) * C, BOARD_W, C);
+        }
+
+        // 跳走的奶蛙
+        for (let i = 0; i < state.hoppers.length; i++) {
+          const h = state.hoppers[i];
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, (h.ttl / h.maxTtl) * 1.6);
+          drawFrog(ctx, h.x * C, h.y * C, C, h.type, "blink");
+          ctx.restore();
+        }
+
+        if (state.active && !state.gameOver) {
+          const pulse = isGrounded(state.active) ? Math.min(state.lockTimer / LOCK_DELAY_MS, 1) : 0;
+          drawPieceWithGhost(state.board, state.active, pulse);
+        }
+
+        // 消行 / B2B / 连击提示
+        for (let i = 0; i < state.banners.length; i++) {
+          const b = state.banners[i];
+          const ratio = b.ttl / b.maxTtl;
+          const floatOffset = reduceMotion() ? 0 : (1 - ratio) * 22 * f;
+          const by = BOARD_H * 0.28 - floatOffset;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ratio * 2);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = `400 ${Math.round(28 * f)}px ${DISPLAY_FONT}`;
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(6, 26, 22, 0.85)";
+          ctx.strokeText(b.text, BOARD_W / 2, by);
+          ctx.fillStyle = b.color;
+          ctx.fillText(b.text, BOARD_W / 2, by);
+          if (b.subtext) {
+            ctx.font = `700 ${small(14)}px ${TEXT_FONT}`;
+            ctx.lineWidth = 4;
+            ctx.strokeText(b.subtext, BOARD_W / 2, by + 26 * f);
+            ctx.fillStyle = "#fff8ec";
+            ctx.fillText(b.subtext, BOARD_W / 2, by + 26 * f);
+          }
+          ctx.restore();
+        }
+
+        if (state.paused && !state.gameOver) {
+          ctx.save();
+          drawOverlay(0.82);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#fff3d6";
+          ctx.font = `400 ${Math.round(30 * f)}px ${DISPLAY_FONT}`;
+          ctx.fillText("奶蛙打盹中", BOARD_W / 2, BOARD_H / 2 - 20 * f);
+          ctx.fillStyle = "#cfe3d6";
+          ctx.font = `500 ${small(14)}px ${TEXT_FONT}`;
+          ctx.fillText(`按 ${formatActionKeys("pause")} 键或轻点棋盘继续`, BOARD_W / 2, BOARD_H / 2 + 20 * f);
+          ctx.restore();
+        }
+
+        if (state.gameOver) {
+          ctx.save();
+          drawOverlay(0.86);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#ff9fb2";
+          ctx.font = `400 ${Math.round(32 * f)}px ${DISPLAY_FONT}`;
+          ctx.fillText("奶蛙堆满啦", BOARD_W / 2, BOARD_H / 2 - 60 * f);
+          if (state.isNewRecord && state.score > 0) {
+            ctx.fillStyle = "#ffd76a";
+            ctx.font = `700 ${small(14)}px ${TEXT_FONT}`;
+            ctx.fillText("刷新最高分纪录！", BOARD_W / 2, BOARD_H / 2 - 24 * f);
+          }
+          ctx.fillStyle = "#fff8ec";
+          ctx.font = `600 ${small(16)}px ${TEXT_FONT}`;
+          ctx.fillText(`最终得分 ${state.score.toLocaleString("zh-CN")}`, BOARD_W / 2, BOARD_H / 2 + 10 * f);
+          ctx.fillStyle = "#cfe3d6";
+          ctx.font = `500 ${small(13)}px ${TEXT_FONT}`;
+          ctx.fillText(`等级 ${state.level}，已消 ${state.lines} 行`, BOARD_W / 2, BOARD_H / 2 + 36 * f);
+          ctx.fillStyle = "#8fe3d6";
+          ctx.font = `700 ${small(14)}px ${TEXT_FONT}`;
+          ctx.fillText(`按 ${formatActionKeys("restart")} 键或轻点棋盘再来一局`, BOARD_W / 2, BOARD_H / 2 + 76 * f);
+          ctx.restore();
+        }
+      }
+
+      function renderHold() {
+        holdCtx.clearRect(0, 0, HOLD_W, HOLD_H);
+        holdCtx.fillStyle = "#e9f2ea";
+        holdCtx.fillRect(0, 0, HOLD_W, HOLD_H);
+        if (state.holdType) {
+          drawCenteredPiece(holdCtx, state.holdType, 0, 0, HOLD_W, HOLD_H, PREVIEW_CELL, !state.canHold);
+        } else {
+          holdCtx.fillStyle = "#7d8f87";
+          holdCtx.font = `500 22px ${TEXT_FONT}`;
+          holdCtx.textAlign = "center";
+          holdCtx.textBaseline = "middle";
+          holdCtx.fillText("空", HOLD_W / 2, HOLD_H / 2);
+        }
+      }
+
+      let shownNextName = "";
+
+      function renderNext() {
+        nextCtx.clearRect(0, 0, NEXT_W, NEXT_H);
+        nextCtx.fillStyle = "#e9f2ea";
+        nextCtx.fillRect(0, 0, NEXT_W, NEXT_H);
+        const slotH = NEXT_H / 5;
+        for (let i = 0; i < 5; i++) {
+          const type = state.bagQueue[i];
+          if (!type) continue;
+          if (i > 0) {
+            nextCtx.strokeStyle = "rgba(29, 52, 45, 0.12)";
+            nextCtx.lineWidth = 1;
+            nextCtx.beginPath();
+            nextCtx.moveTo(12, i * slotH + 0.5);
+            nextCtx.lineTo(NEXT_W - 12, i * slotH + 0.5);
+            nextCtx.stroke();
+          }
+          drawCenteredPiece(nextCtx, type, 0, i * slotH, NEXT_W, slotH, PREVIEW_CELL - 1, false);
+        }
+        const name = state.bagQueue[0] ? FROGS[state.bagQueue[0]].name : "奶蛙";
+        if (name !== shownNextName && nextTagEl) {
+          shownNextName = name;
+          nextTagEl.textContent = name;
+        }
+      }
+
+      function render() {
+        renderBoard();
+        renderHold();
+        renderNext();
+      }
+
+      // =========================================================================
+      // 设置界面
+      // =========================================================================
+      let listeningTarget = null; // { actionKey, slotIndex } | null
+      let wasPausedBeforeModal = false;
+
+      function populateLevelSelect(selectEl) {
+        if (!selectEl) return;
+        selectEl.innerHTML = "";
+        for (let lvl = 1; lvl <= MAX_START_LEVEL; lvl++) {
+          const opt = document.createElement("option");
+          opt.value = String(lvl);
+          opt.textContent = `${lvl} 级（${formatDropSpeed(lvl)}）`;
+          selectEl.appendChild(opt);
+        }
+        selectEl.value = String(settings.startLevel);
+      }
+
+      function syncLevelSelects() {
+        if (startLevelSelect) startLevelSelect.value = String(settings.startLevel);
+        if (modalStartLevelSelect) modalStartLevelSelect.value = String(settings.startLevel);
+        updateSpeedHint();
+      }
+
+      function renderControlsLegend() {
+        if (!controlsListEl) return;
+        controlsListEl.innerHTML = "";
+        const buildRow = (label, keyGroups) => {
+          const row = document.createElement("div");
+          row.className = "control-row";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = label;
+          const keysSpan = document.createElement("span");
+          keyGroups.forEach((group, idx) => {
+            if (idx > 0) keysSpan.appendChild(document.createTextNode(" "));
+            group.forEach((code, kIdx) => {
+              if (kIdx > 0) keysSpan.appendChild(document.createTextNode(" / "));
+              const kbd = document.createElement("span");
+              kbd.className = "kbd";
+              kbd.textContent = formatKeyCode(code);
+              keysSpan.appendChild(kbd);
+            });
+          });
+          row.appendChild(nameSpan);
+          row.appendChild(keysSpan);
+          controlsListEl.appendChild(row);
+        };
+        buildRow("左右移动", [settings.keybinds.moveLeft, settings.keybinds.moveRight]);
+        for (let i = 2; i < ACTION_DEFS.length; i++) {
+          buildRow(ACTION_DEFS[i].label, [settings.keybinds[ACTION_DEFS[i].key]]);
+        }
+      }
+
+      function renderKeybindEditor() {
+        if (!keybindListEl) return;
+        keybindListEl.innerHTML = "";
+        for (let i = 0; i < ACTION_DEFS.length; i++) {
+          const def = ACTION_DEFS[i];
+          const codes = settings.keybinds[def.key] || [];
+          const row = document.createElement("div");
+          row.className = "keybind-row";
+
+          const labelEl = document.createElement("span");
+          labelEl.className = "keybind-label";
+          labelEl.textContent = def.label;
+
+          const slotsEl = document.createElement("div");
+          slotsEl.className = "keybind-slots";
+
+          for (let slotIndex = 0; slotIndex < 2; slotIndex++) {
+            const wrap = document.createElement("span");
+            wrap.className = "keybind-slot-wrap";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const isListening = listeningTarget && listeningTarget.actionKey === def.key && listeningTarget.slotIndex === slotIndex;
+            const code = codes[slotIndex];
+            btn.className = "keybind-btn";
+            if (isListening) {
+              btn.classList.add("listening");
+              btn.textContent = "请按键...";
+            } else if (code) {
+              btn.textContent = formatKeyCode(code);
+            } else {
+              btn.classList.add("empty");
+              btn.textContent = slotIndex === 0 ? "未绑定" : "+ 备用键";
+            }
+            btn.addEventListener("click", () => {
+              listeningTarget = { actionKey: def.key, slotIndex };
+              renderKeybindEditor();
+            });
+            wrap.appendChild(btn);
+
+            if (slotIndex === 1 && code && !isListening) {
+              const clearBtn = document.createElement("button");
+              clearBtn.type = "button";
+              clearBtn.className = "keybind-clear";
+              clearBtn.title = "清除备用按键";
+              clearBtn.setAttribute("aria-label", `清除${def.label}的备用按键`);
+              clearBtn.textContent = "×";
+              clearBtn.addEventListener("click", () => {
+                settings.keybinds[def.key].splice(1, 1);
+                saveSettings();
+                refreshSettingsUI();
+              });
+              wrap.appendChild(clearBtn);
+            }
+            slotsEl.appendChild(wrap);
+          }
+          row.appendChild(labelEl);
+          row.appendChild(slotsEl);
+          keybindListEl.appendChild(row);
+        }
+      }
+
+      function refreshSettingsUI() {
+        syncLevelSelects();
+        renderControlsLegend();
+        updateActionButtonsText();
+        renderKeybindEditor();
+      }
+
+      function canApplyLevelNow() {
+        return state.phase !== "playing" || (!state.gameOver && state.score === 0 && state.lines === 0);
+      }
+
+      function setStartLevel(levelVal) {
+        const parsed = parseInt(levelVal, 10);
+        if (!Number.isFinite(parsed)) return;
+        settings.startLevel = Math.min(Math.max(parsed, 1), MAX_START_LEVEL);
+        saveSettings();
+        syncLevelSelects();
+        if (canApplyLevelNow()) {
+          state.level = settings.startLevel;
+          state.gameStartLevel = settings.startLevel;
+          state.gravityTimer = 0;
+          updateHud();
+        } else {
+          updateSpeedHint();
+        }
+      }
+
+      function assignKeybinding(actionKey, slotIndex, newCode) {
+        if (!newCode || newCode === "Escape") return false;
+        for (let i = 0; i < ACTION_DEFS.length; i++) {
+          const k = ACTION_DEFS[i].key;
+          settings.keybinds[k] = settings.keybinds[k].filter(
+            (c, idx) => !(c === newCode && !(k === actionKey && idx === slotIndex))
+          );
+        }
+        const list = settings.keybinds[actionKey];
+        if (slotIndex < list.length) list[slotIndex] = newCode;
+        else list.push(newCode);
+
+        for (let i = 0; i < ACTION_DEFS.length; i++) {
+          const def = ACTION_DEFS[i];
+          if (settings.keybinds[def.key].length === 0) {
+            const fallback = def.defaultKeys.find((c) => !isGameBoundKey(c));
+            if (fallback) settings.keybinds[def.key].push(fallback);
+          }
+        }
+        saveSettings();
+        refreshSettingsUI();
+        return true;
+      }
+
+      function openSettingsModal() {
+        if (!settingsModal) return;
+        listeningTarget = null;
+        clearHeldInputs();
+        wasPausedBeforeModal = state.paused;
+        if (state.phase === "playing" && !state.paused && !state.gameOver) {
+          state.paused = true;
+          updateActionButtonsText();
+        }
+        refreshSettingsUI();
+        settingsModal.hidden = false;
+      }
+
+      function closeSettingsModal(restartNow) {
+        if (!settingsModal) return;
+        listeningTarget = null;
+        settingsModal.hidden = true;
+        clearHeldInputs();
+        if (restartNow) {
+          resetGame();
+        } else if (!wasPausedBeforeModal && state.phase === "playing" && !state.gameOver) {
+          state.paused = false;
+          updateActionButtonsText();
+        }
+      }
+
+      // =========================================================================
+      // 键盘、触屏与按钮事件
+      // =========================================================================
+      window.addEventListener("keydown", (e) => {
+        if (settingsModal && !settingsModal.hidden) {
+          if (listeningTarget) {
+            e.preventDefault();
+            if (e.code === "Escape") {
+              listeningTarget = null;
+              renderKeybindEditor();
+              return;
+            }
+            const { actionKey, slotIndex } = listeningTarget;
+            listeningTarget = null;
+            assignKeybinding(actionKey, slotIndex, e.code);
+            return;
+          }
+          if (e.code === "Escape") {
+            e.preventDefault();
+            closeSettingsModal(false);
+          }
+          return;
+        }
+
+        const action = actionForCode(e.code);
+        if (action) e.preventDefault();
+
+        if (state.phase === "title") {
+          const isEnter = e.code === "Enter" || e.code === "NumpadEnter";
+          if (isEnter) e.preventDefault();
+          if (!e.repeat && (action || isEnter)) resetGame();
+          return;
+        }
+        if (action) pressAction(action, e.repeat);
+      });
+
+      window.addEventListener("keyup", (e) => {
+        releaseAction(actionForCode(e.code));
+      });
+
+      window.addEventListener("blur", clearHeldInputs);
+
+      if (touchPad) {
+        touchPad.addEventListener("pointerdown", (e) => {
+          const btn = e.target.closest(".tbtn");
+          if (!btn) return;
+          e.preventDefault();
+          if (settingsModal && !settingsModal.hidden) return;
+          try { btn.setPointerCapture(e.pointerId); } catch { /* 部分浏览器不支持 */ }
+          btn.classList.add("on");
+          pressAction(btn.dataset.act, false);
+        });
+        const releaseTouch = (e) => {
+          const btn = e.target && e.target.closest ? e.target.closest(".tbtn") : null;
+          if (!btn || !btn.classList.contains("on")) return;
+          btn.classList.remove("on");
+          releaseAction(btn.dataset.act);
+        };
+        touchPad.addEventListener("pointerup", releaseTouch);
+        touchPad.addEventListener("pointercancel", releaseTouch);
+        touchPad.addEventListener("lostpointercapture", releaseTouch);
+        touchPad.addEventListener("contextmenu", (e) => e.preventDefault());
+      }
+
+      boardCanvas.addEventListener("click", () => {
+        if (state.phase === "title" || state.gameOver) resetGame();
+        else if (state.paused) togglePause();
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        if (state.phase === "title") resetGame();
+        else togglePause();
+        pauseBtn.blur();
+      });
+
+      restartBtn.addEventListener("click", () => {
+        resetGame();
+        restartBtn.blur();
+      });
+
+      if (startLevelSelect) {
+        startLevelSelect.addEventListener("change", (e) => {
+          setStartLevel(e.target.value);
+          startLevelSelect.blur();
+        });
+      }
+      if (modalStartLevelSelect) {
+        modalStartLevelSelect.addEventListener("change", (e) => setStartLevel(e.target.value));
+      }
+      if (settingsBtn) {
+        settingsBtn.addEventListener("click", () => {
+          openSettingsModal();
+          settingsBtn.blur();
+        });
+      }
+      if (closeSettingsBtn) closeSettingsBtn.addEventListener("click", () => closeSettingsModal(false));
+      if (saveSettingsBtn) saveSettingsBtn.addEventListener("click", () => closeSettingsModal(false));
+      if (saveAndRestartBtn) saveAndRestartBtn.addEventListener("click", () => closeSettingsModal(true));
+      if (resetDefaultsBtn) {
+        resetDefaultsBtn.addEventListener("click", () => {
+          listeningTarget = null;
+          settings = createDefaultSettings();
+          saveSettings();
+          refreshSettingsUI();
+          if (canApplyLevelNow()) {
+            state.level = settings.startLevel;
+            state.gameStartLevel = settings.startLevel;
+            state.gravityTimer = 0;
+            updateHud();
+          }
+        });
+      }
+      if (settingsModal) {
+        settingsModal.addEventListener("click", (e) => {
+          if (e.target === settingsModal) closeSettingsModal(false);
+        });
+      }
+
+      let layoutQueued = false;
+      function scheduleLayout() {
+        if (layoutQueued) return;
+        layoutQueued = true;
+        requestAnimationFrame(() => {
+          layoutQueued = false;
+          applyLayout(false);
+        });
+      }
+      window.addEventListener("resize", scheduleLayout);
+      if (coarseMQ && coarseMQ.addEventListener) coarseMQ.addEventListener("change", scheduleLayout);
+
+      // =========================================================================
+      // 热更新时保留对局
+      // =========================================================================
+      const isType = (t) => typeof t === "string" && PIECE_TYPES.includes(t);
+      const isNum = (n) => typeof n === "number" && Number.isFinite(n);
+
+      function snapshotState() {
+        return {
+          game: {
+            v: 1,
+            phase: state.phase,
+            board: state.board,
+            bagQueue: state.bagQueue,
+            active: state.active,
+            holdType: state.holdType,
+            canHold: state.canHold,
+            score: state.score,
+            lines: state.lines,
+            level: state.level,
+            gameStartLevel: state.gameStartLevel,
+            combo: state.combo,
+            b2bActive: state.b2bActive,
+            gameOver: state.gameOver,
+            isNewRecord: state.isNewRecord
+          }
+        };
+      }
+
+      function restoreState(data) {
+        const g = data && data.game;
+        if (!g || g.v !== 1 || g.phase !== "playing") return false;
+        if (!Array.isArray(g.board) || g.board.length !== TOTAL_ROWS) return false;
+        for (let r = 0; r < TOTAL_ROWS; r++) {
+          const row = g.board[r];
+          if (!Array.isArray(row) || row.length !== COLS) return false;
+          for (let c = 0; c < COLS; c++) {
+            if (row[c] !== null && !isType(row[c])) return false;
+          }
+        }
+        if (!Array.isArray(g.bagQueue) || !g.bagQueue.every(isType)) return false;
+        if (!isNum(g.score) || !isNum(g.lines) || !isNum(g.level)) return false;
+
+        state.phase = "playing";
+        state.board = g.board.map((row) => row.slice());
+        state.bagQueue = g.bagQueue.slice();
+        state.holdType = isType(g.holdType) ? g.holdType : null;
+        state.canHold = g.canHold !== false;
+        state.score = Math.max(0, g.score);
+        state.lines = Math.max(0, g.lines);
+        state.level = Math.max(1, g.level);
+        state.gameStartLevel = isNum(g.gameStartLevel) ? g.gameStartLevel : settings.startLevel;
+        state.combo = isNum(g.combo) ? g.combo : -1;
+        state.b2bActive = !!g.b2bActive;
+        state.gameOver = !!g.gameOver;
+        state.isNewRecord = !!g.isNewRecord;
+        if (state.score > state.highScore) state.highScore = state.score;
+
+        state.active = null;
+        const a = g.active;
+        if (a && isType(a.type) && [0, 1, 2, 3].includes(a.rot) && isNum(a.x) && isNum(a.y) &&
+            isValidPosition(a.type, a.rot, a.x, a.y)) {
+          state.active = { type: a.type, rot: a.rot, x: a.x, y: a.y, lowestY: isNum(a.lowestY) ? a.lowestY : a.y };
+        }
+        ensureQueue();
+        if (!state.gameOver && !state.active) spawnNextFromQueue();
+        state.paused = !state.gameOver;
+        return true;
+      }
+
+      // =========================================================================
+      // 启动
+      // =========================================================================
+      let lastTime = performance.now();
+      function gameLoop(now) {
+        const dt = Math.min(now - lastTime, 100);
+        lastTime = now;
+        clock = now;
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      function boot(data) {
+        applyLayout(true);
+        populateLevelSelect(startLevelSelect);
+        populateLevelSelect(modalStartLevelSelect);
+        if (!restoreState(data || {})) {
+          state.phase = "title";
+          state.level = settings.startLevel;
+          state.gameStartLevel = settings.startLevel;
+          ensureQueue();
+        }
+        refreshSettingsUI();
+        updateHud();
+        if (document.fonts && document.fonts.load) {
+          document.fonts.load(`40px "ZCOOL KuaiLe"`, "奶蛙叠叠乐呱四大合唱堆满啦打盹中").catch(() => {});
+        }
+        try {
+          if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
+            window.claude.hot.snapshot(() => snapshotState());
+          }
+        } catch { /* 无热更新环境 */ }
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+      }
+
+      const hot = window.claude && window.claude.hot;
+      if (hot && hot.ready) hot.ready(boot);
+      else boot((hot && hot.data) || {});
+    })();
+  </script>
+</body>
+</html>
